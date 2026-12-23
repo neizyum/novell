@@ -59,7 +59,6 @@ window.VN_USER = {
       #novelWindow .icon-btn { border-radius:50%; background:#162e50ad; border:1px solid #fff4; }
       #novelWindow .slider {accent-color:var(--honey)}
       #novelWindow #bgLayer {transition:filter .35s ease, opacity .21s ease}
-      #bgLayer:is([src*="atelier.jpg"],[src*="weather.jpg"],[src*="festival.jpg"]) { filter:blur(1.7px) saturate(.91) }
       #novelWindow:has(#charFrame:not(.hidden)) #bgLayer {filter:blur(3px) brightness(.84)}
       /* Движок ставит спрайт у нижней границы сцены. На узком экране
          вписываем его в ширину, чтобы не обрезать руки и флажок. */
