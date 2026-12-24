@@ -9,53 +9,6 @@
   <link rel="icon" type="image/png" href="favicon.png" />
 
   <link rel="stylesheet" href="engine/engine.css" />
-  <!-- Оформление новеллы. Только у стартового меню есть заголовок и одна кнопка. -->
-  <style>
-      #aboutBody .aboutScore {
-        display:inline-block; min-width:2.35em; line-height:1.75; margin:.12em .65em .12em 0;
-        text-align:center; font-variant-numeric:tabular-nums; background:#ffdfaa;
-        color:#142944; border-radius:.55em;
-      }
-      #novelWindow { container-type:size; --honey:#ffdb9e; --ink:#142944; }
-      #novelWindow .topbar { background:linear-gradient(#10294b88,transparent); }
-      #novelWindow .icon-btn { border-radius:50%; background:#162e50ad; border:1px solid #fff4; }
-      #novelWindow .slider {accent-color:var(--honey)}
-      #novelWindow #bgLayer {transition:filter .35s ease, opacity .21s ease}
-      #novelWindow:has(#charFrame:not(.hidden)) #bgLayer {filter:blur(3px) brightness(.84)}
-      /* Движок ставит спрайт у нижней границы сцены. На узком экране
-         вписываем его в ширину, чтобы не обрезать руки и флажок. */
-      #charLayer {object-fit:contain; object-position:center bottom;
-        padding-inline:max(0px,calc(50% - 50cqw))}
-      #dialog,#choices {left:5.5%;right:5.5%;bottom:max(3%,env(safe-area-inset-bottom));font-size:min(4.24cqw,2.38cqh)}
-      #dialog,#choices .choicePanel {
-        color:#fff9ed; background:linear-gradient(130deg,#102644f5,#1e3857f5);
-        border:1px solid #ffdc988c; border-radius:1em; box-shadow:0 .6em 2em #081c3a55;
-        padding:.86em 1em; max-height:72cqh; overflow:auto;
-      }
-      #dialog {cursor:pointer}
-      #dialog #textBox {line-height:1.39; min-height:2.78em;font-family:Georgia,'Noto Serif',serif}
-      #nameBox {font-size:.85em;background:none !important;border:none !important;
-        text-transform:uppercase;letter-spacing:.13em;padding:0;min-height:0;margin:0 0 .43em}
-      #dialog .hint {color:#ffdba3;opacity:.87; text-align:right; font-size:.7em}
-      #choices .choiceTitle {font-size:.82em; text-transform:none; letter-spacing:.025em; color:var(--honey); white-space:pre-wrap}
-      #choices .choicePanel {padding:.79em;gap:.70em}
-      #choices .choiceList {gap:.48em}
-      #choices .choiceBtn {background:#fef2dc;color:#162e4a;border-radius:.65em;border:1px solid transparent;
-        font-size:.91em; min-height:max(44px,2.9em); padding:.68em .82em;line-height:1.34;font-weight:550}
-      #choices .choiceBtn:hover,#choices .choiceBtn:focus-visible {background:#ffcf91;outline:2px solid #fff6db;outline-offset:2px}
-      #choices .choiceBtn::after {content:'›';margin-left:auto;font:1.6em/.8 Georgia;color:#975121}
-      #choices .choiceLabel {text-align:left}
-      #choices:has(.choiceTitle + .choiceList > .choiceBtn:only-child) {left:4%;right:4%;bottom:7%;font-size:min(4.5cqw,2.52cqh)}
-      #choices:has(.choiceTitle + .choiceList > .choiceBtn:only-child) .choicePanel {background:none;border:none;box-shadow:none;backdrop-filter:none;padding:1.1em .2em;gap:1.5em}
-      #choices:has(.choiceTitle + .choiceList > .choiceBtn:only-child) .choiceTitle {font:normal min(10cqw,5.4cqh)/1.07 Georgia,'Noto Serif',serif;
-        text-shadow:0 .06em .32em #0e2048; color:#fff9eb;letter-spacing:-.03em;opacity:1}
-      #choices:has(.choiceTitle + .choiceList > .choiceBtn:only-child) .choiceTitle::before {content:'ОБЛАЧНЫЙ УНИВЕРСИТЕТ';display:block;
-        margin:0 auto 1.2em; font:600 min(2.85cqw,1.58cqh)/1.2 system-ui;letter-spacing:.19em;color:#ffdfaa}
-      #choices:has(.choiceTitle + .choiceList > .choiceBtn:only-child) .choiceBtn {margin:auto;width:72%;border-radius:3em;justify-content:center;box-shadow:0 .4em 1em #15264242}
-      #choices:has(.choiceTitle + .choiceList > .choiceBtn:only-child) .choiceBtn::after {margin:0}
-      #novelWindow:has(#choices:not(.hidden) .choiceTitle + .choiceList > .choiceBtn:only-child)::after {content:'';position:absolute;inset:30% 0 0;z-index:4;
-        background:linear-gradient(transparent,#11264b96 42%,#112747f7);pointer-events:none}
-  </style>
 </head>
 <body>
 
@@ -509,6 +462,45 @@
         }, Promise.resolve());
       }
 
+      // Подключает доверенное расширение после подготовки DOM движка, не задерживая историю ожиданием user.js или init.
+      function loadUserExtension() {
+        var root = null;
+
+        // Убирает частичный интерфейс и дублирует причину строкой для одинаковой диагностики во всех браузерах.
+        // Исходный объект ошибки остаётся вторым аргументом console.warn, чтобы консоль сохранила stack trace.
+        function reportUserError(error) {
+          if (root) root.remove();
+          var reason = error && error.message ? String(error.message) : String(error);
+          console.warn("[User] Расширение user.js отключено: " + reason, error);
+        }
+
+        loadScript("user.js", { optional: true }).then(function(result) {
+          if (!result.loaded) return;
+          var extension = window.VN_USER;
+          if (!extension || typeof extension.init !== "function") {
+            throw new Error("Ожидалась функция window.VN_USER.init(api).");
+          }
+
+          root = document.createElement("div");
+          root.id = "vn-user-root";
+          // Сосед app находится вне stage: нажатия расширения не доходят до обработчиков перелистывания и жестов сцены.
+          // Пустой слой пропускает нажатия; автор включает pointer-events только у собственных элементов.
+          root.style.cssText = "position:fixed;inset:0;z-index:40;pointer-events:none;";
+          document.body.appendChild(root);
+
+          var meta = window.STORY && window.STORY.meta;
+          // Это снимок идентификатора проекта и контейнер, а не доступ к изменяемому состоянию исполнителя.
+          var api = Object.freeze({
+            version: 1,
+            root: root,
+            projectId: meta && meta.projectId ? String(meta.projectId) : "",
+            isLocal: window.location.protocol === "file:"
+          });
+          // Bootstrap проходит эту точку один раз; restart истории не повторяет подключение счётчиков и создание UI.
+          return extension.init(api);
+        }).catch(reportUserError);
+      }
+
       // Показывает отдельные безопасные сообщения для ошибок сценария и обязательных файлов движка.
       function showBootstrapError(error) {
         var textBox = document.getElementById("textBox");
@@ -537,6 +529,7 @@
         .then(function() {
           return loadScriptsInOrder(ENGINE_SCRIPTS);
         })
+        .then(loadUserExtension)
         .catch(showBootstrapError);
     })();
   </script>
