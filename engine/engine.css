@@ -1634,6 +1634,18 @@ body {
   user-select: text !important;
 }
 
+.aboutBody .aboutScore {
+  display: inline-block;
+  min-width: 2.35em;
+  line-height: 1.75;
+  margin: 0.12em 0.65em 0.12em 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: #ffdfaa;
+  color: #142944;
+  border-radius: 0.55em;
+}
+
 .aboutBody a {
   color: #8ed6ff;
   text-decoration: underline;

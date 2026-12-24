@@ -10090,17 +10090,27 @@ function getSafeAboutHref(value) {
   }
 }
 
-// Обрабатывает [br] и [подпись](URL) только в aboutText; HTML всегда остаётся текстом.
+// Читаем числовые показатели при каждом открытии окна. Значения не разбираются как разметка.
 function renderAboutText(container, text) {
   if (!container) return;
   var fragment = document.createDocumentFragment();
-  var pattern = /\[br\]|\[([^\[\]\r\n]+)\]\(([^()\s]+)\)/g;
+  var pattern = /\[br\]|\[([^\[\]\r\n]+)\]\(([^()\s]+)\)|\{([A-Za-z_]\w*)\}/g;
   var offset = 0;
   var match;
   while ((match = pattern.exec(text)) !== null) {
     fragment.appendChild(document.createTextNode(text.slice(offset, match.index)));
     if (match[0] === "[br]") {
       fragment.appendChild(document.createElement("br"));
+    } else if (match[3]) {
+      var value = state.vars[match[3]];
+      if (Number.isFinite(value)) {
+        var badge = document.createElement("strong");
+        badge.className = "aboutScore";
+        badge.textContent = String(value);
+        fragment.appendChild(badge);
+      } else {
+        fragment.appendChild(document.createTextNode(match[0]));
+      }
     } else {
       var href = getSafeAboutHref(match[2]);
       if (href) {
